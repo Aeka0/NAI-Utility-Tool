@@ -301,27 +301,30 @@ public sealed partial class MainWindow
             return;
         }
 
-        var picker = new FileSavePicker();
-        picker.FileTypeChoices.Add(L("file.png_image"), new List<string> { ".png" });
-        picker.SuggestedFileName = GetSuggestedSaveFileName(sourcePath);
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+        await SavePngAsAsync(GetSuggestedSaveFileName(sourcePath), () => Task.FromResult<byte[]?>(imageBytes), stripMetadata);
+    }
 
-        var file = await picker.PickSaveFileAsync();
-        if (file == null)
-            return;
-
-        var bytesToSave = await PrepareImageBytesForSaveAsync(imageBytes, stripMetadata);
-
-        if (bytesToSave == null || bytesToSave.Length == 0)
-        {
-            TxtStatus.Text = L("file.error.no_image_to_save");
-            return;
-        }
-
-        bytesToSave = await Task.Run(() => EnsurePngEncoded(bytesToSave));
-
+    private async Task SavePngAsAsync(string suggestedFileName, Func<Task<byte[]?>> getImageBytes, bool stripMetadata)
+    {
         try
         {
+            var picker = new FileSavePicker { SuggestedFileName = suggestedFileName };
+            picker.FileTypeChoices.Add(L("file.png_image"), new List<string> { ".png" });
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+
+            var file = await picker.PickSaveFileAsync();
+            if (file == null)
+                return;
+
+            var imageBytes = await getImageBytes();
+            if (imageBytes == null || imageBytes.Length == 0)
+            {
+                TxtStatus.Text = L("file.error.no_image_to_save");
+                return;
+            }
+
+            var bytesToSave = await PrepareImageBytesForSaveAsync(imageBytes, stripMetadata);
+            bytesToSave = await Task.Run(() => EnsurePngEncoded(bytesToSave));
             await Windows.Storage.FileIO.WriteBytesAsync(file, bytesToSave);
             TxtStatus.Text = ShouldStripSavedImageMetadata(stripMetadata)
                 ? Lf("file.saved_path_stripped", file.Path)
@@ -330,6 +333,59 @@ public sealed partial class MainWindow
         catch (Exception ex)
         {
             TxtStatus.Text = Lf("common.save_failed", ex.Message);
+        }
+    }
+
+    private bool CanExportInpaintResult =>
+        _currentMode == AppMode.I2I && _i2iEditMode == I2IEditMode.Inpaint &&
+        !_generateRequestRunning && !_i2iResultApplying && MaskCanvas.IsInPreviewMode &&
+        _pendingResultBitmap != null && _pendingResultBytes is { Length: > 0 } &&
+        _i2iResultIndex >= 0 && _i2iResultIndex < _i2iResultCandidates.Count &&
+        _i2iResultCandidates[_i2iResultIndex].EditMode == I2IEditMode.Inpaint;
+
+    private void UpdateInpaintResultExportButton()
+    {
+        if (BtnExportInpaintResult == null || MaskCanvas == null)
+            return;
+
+        BtnExportInpaintResult.Visibility = _i2iEditMode == I2IEditMode.Inpaint ? Visibility.Visible : Visibility.Collapsed;
+        BtnExportInpaintResult.IsEnabled = !_inpaintResultExporting && CanExportInpaintResult;
+    }
+
+    private async void OnExportInpaintRegion(object sender, RoutedEventArgs e) =>
+        await ExportInpaintResultAsync(fullImage: false);
+
+    private async void OnExportInpaintFullImage(object sender, RoutedEventArgs e) =>
+        await ExportInpaintResultAsync(fullImage: true);
+
+    private async Task ExportInpaintResultAsync(bool fullImage)
+    {
+        if (_inpaintResultExporting || !CanExportInpaintResult)
+            return;
+
+        var candidateBytes = _pendingResultBytes;
+        var candidateBitmap = _pendingResultBitmap;
+        string suffix = fullImage ? "full" : "region";
+        _inpaintResultExporting = true;
+        UpdateInpaintResultExportButton();
+        try
+        {
+            await SavePngAsAsync($"{GetSuggestedSaveFileName(null)}_inpaint_{suffix}", async () =>
+            {
+                if (!fullImage)
+                    return candidateBytes;
+
+                // A candidate load can finish while the file picker is open.
+                if (!CanExportInpaintResult || !ReferenceEquals(_pendingResultBitmap, candidateBitmap))
+                    return null;
+
+                return await BuildI2ISaveBytesAsync(stripMetadata: false);
+            }, stripMetadata: false);
+        }
+        finally
+        {
+            _inpaintResultExporting = false;
+            UpdateInpaintResultExportButton();
         }
     }
 
@@ -471,9 +527,10 @@ public sealed partial class MainWindow
 
         if (MaskCanvas.IsInPreviewMode && _pendingResultBitmap != null)
         {
-            bytes = await CreatePreviewCompositeBytes();
+            var candidateBytes = _pendingResultBytes;
             textChunks = _pendingResultTextChunks;
-            if (!stripMetadata && bytes != null && ReferenceEquals(bytes, _pendingResultBytes))
+            bytes = await CreatePreviewCompositeBytes();
+            if (!stripMetadata && bytes != null && ReferenceEquals(bytes, candidateBytes))
                 return bytes;
         }
         else

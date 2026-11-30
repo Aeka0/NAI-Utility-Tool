@@ -110,6 +110,7 @@ public sealed partial class MainWindow
         byte[] imageBytes,
         Dictionary<string, string>? textChunks,
         CanvasBitmap bitmap,
+        I2IEditMode editMode,
         bool resetCandidates)
     {
         if (resetCandidates)
@@ -122,6 +123,7 @@ public sealed partial class MainWindow
         _i2iResultCandidates.Add(new I2IResultCandidate
         {
             FilePath = cachePath,
+            EditMode = editMode,
             TextChunks = CloneTextChunks(textChunks),
         });
         _i2iResultIndex = _i2iResultCandidates.Count - 1;
@@ -185,6 +187,7 @@ public sealed partial class MainWindow
         TxtI2IResultIndex.Text = current.ToString(CultureInfo.InvariantCulture);
         BtnPreviousI2IResult.IsEnabled = count > 1 && _i2iResultIndex > 0 && !_generateRequestRunning && !_i2iResultApplying;
         BtnNextI2IResult.IsEnabled = count > 1 && _i2iResultIndex < count - 1 && !_generateRequestRunning && !_i2iResultApplying;
+        UpdateInpaintResultExportButton();
     }
 
     private async Task<I2IApplyWorkspaceState> CaptureI2IApplyWorkspaceStateAsync() => new()
@@ -547,7 +550,7 @@ public sealed partial class MainWindow
         await writer.StoreAsync();
         stream.Seek(0);
         var resultBitmap = await CanvasBitmap.LoadAsync(device, stream, 96f);
-        await RegisterI2IResultCandidateAsync(imageBytes, textChunks, resultBitmap, resetResultCandidates);
+        await RegisterI2IResultCandidateAsync(imageBytes, textChunks, resultBitmap, I2IEditMode.Inpaint, resetResultCandidates);
         return _pendingResultBitmap;
     }
 
@@ -765,7 +768,7 @@ public sealed partial class MainWindow
         await writer.StoreAsync();
         stream.Seek(0);
         var resultBitmap = await CanvasBitmap.LoadAsync(device, stream, 96f);
-        await RegisterI2IResultCandidateAsync(imageBytes, textChunks, resultBitmap, resetResultCandidates);
+        await RegisterI2IResultCandidateAsync(imageBytes, textChunks, resultBitmap, I2IEditMode.Denoise, resetResultCandidates);
         return _pendingResultBitmap;
     }
 

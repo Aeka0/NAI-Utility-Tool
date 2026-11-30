@@ -1781,6 +1781,17 @@
                                     <TextBlock x:Name="TxtCompareResult" Text=""/>
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="BtnExportInpaintResult"
+                                    Width="36" Height="32" Padding="0" IsEnabled="False"
+                                    Style="{StaticResource SubtleButtonStyle}">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE72D;" FontSize="16"/>
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="Top">
+                                        <MenuFlyoutItem x:Name="MenuExportInpaintRegion" Click="OnExportInpaintRegion"/>
+                                        <MenuFlyoutItem x:Name="MenuExportInpaintFullImage" Click="OnExportInpaintFullImage"/>
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
                             <Button Click="OnDiscardResult" Foreground="#E74856">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <SymbolIcon Symbol="Cancel"/>

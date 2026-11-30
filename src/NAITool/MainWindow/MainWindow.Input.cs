@@ -138,6 +138,7 @@ public sealed partial class MainWindow
         BtnI2IDenoiseMode.IsChecked = !isInpaint;
 
         PanelI2IInpaintTools.Visibility = isInpaint ? Visibility.Visible : Visibility.Collapsed;
+        UpdateInpaintResultExportButton();
 
         MaskCanvas.IsMaskEditingEnabled = isInpaint;
         MaskCanvas.IsMaskOverlayVisible = isInpaint;

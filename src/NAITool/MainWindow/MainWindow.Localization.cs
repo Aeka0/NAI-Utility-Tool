@@ -258,6 +258,11 @@ public sealed partial class MainWindow
         TxtApplyResult.Text = L("button.apply");
         TxtRedoGenerate.Text = L("button.regenerate");
         TxtCompareResult.Text = L("button.compare");
+        string exportInpaintResult = L("inpaint.export.result");
+        ToolTipService.SetToolTip(BtnExportInpaintResult, exportInpaintResult);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BtnExportInpaintResult, exportInpaintResult);
+        MenuExportInpaintRegion.Text = L("inpaint.export.region");
+        MenuExportInpaintFullImage.Text = L("inpaint.export.full_image");
         TxtDiscardResult.Text = L("button.discard");
 
         InspectImagePlaceholder.Text = L("placeholder.drop_or_open");
